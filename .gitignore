@@ -18,3 +18,12 @@ build
 .build
 .deps
 CMakeSettings.json
+/android/.gradle/
+/android/.cxx/
+/android/app/.cxx/
+/android/app/build/
+/android/build/
+/android/build-logs/
+/android/local.properties
+/android/aseprite.local.properties
+/android/.kotlin/

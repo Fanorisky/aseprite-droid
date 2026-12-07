@@ -22,6 +22,15 @@ set(CMAKE_USER_MAKE_RULES_OVERRIDE_CXX ${CMAKE_CURRENT_SOURCE_DIR}/laf/cmake/cxx
 # Aseprite project
 project(aseprite C CXX)
 
+if(ANDROID)
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+  set(ASEPRITE_ANDROID_JOBS 2 CACHE STRING "Maximum concurrent Android compiler jobs")
+  set_property(GLOBAL PROPERTY JOB_POOLS
+    android_compile=${ASEPRITE_ANDROID_JOBS} android_link=1)
+  set(CMAKE_JOB_POOL_COMPILE android_compile)
+  set(CMAKE_JOB_POOL_LINK android_link)
+endif()
+
 # Check repository status
 if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/laf/CMakeLists.txt" OR
    NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/laf/clip/CMakeLists.txt")
@@ -326,6 +335,19 @@ else()
 endif()
 include_directories(${GIF_INCLUDE_DIRS})
 
+# Android Skia builds are configured once for each ABI.
+if(ANDROID AND SKIA_DIR AND NOT SKIA_LIBRARY_DIR)
+  if(ANDROID_ABI STREQUAL "arm64-v8a")
+    set(SKIA_ANDROID_ARCH arm64)
+  elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(SKIA_ANDROID_ARCH x64)
+  else()
+    message(FATAL_ERROR "Unsupported Android ABI: ${ANDROID_ABI}")
+  endif()
+  set(SKIA_LIBRARY_DIR "${SKIA_DIR}/out/Android-${SKIA_ANDROID_ARCH}"
+    CACHE PATH "Skia library directory")
+endif()
+
 # libjpeg-turbo
 find_package(JpegTurbo)
 
@@ -374,7 +396,7 @@ if(ENABLE_WEBP)
   if(LAF_BACKEND STREQUAL "skia")
     find_library(WEBP_LIBRARIES webp
       NAMES libwebp # required for Windows
-      PATHS "${SKIA_LIBRARY_DIR}" NO_DEFAULT_PATH)
+      PATHS "${SKIA_LIBRARY_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
     set(WEBP_INCLUDE_DIR "${SKIA_DIR}/third_party/externals/libwebp/src")
     if(WEBP_LIBRARIES)
       set(WEBP_FOUND ON)

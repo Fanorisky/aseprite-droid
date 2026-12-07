@@ -195,9 +195,20 @@ if(ENABLE_ASEPRITE_EXE)
     set(INSTALL_OPT BUNDLE)
   endif()
 
-  add_executable(aseprite ${BUNDLE_PARAM}
-    main/main.cpp
-    ${main_resources})
+  if(ANDROID)
+    add_library(aseprite SHARED main/main.cpp)
+    target_link_options(aseprite PRIVATE
+      -Wl,-z,max-page-size=16384
+      -Wl,--undefined=ANativeActivity_onCreate
+      -Wl,--undefined=android_main
+      -Wl,--undefined=Java_org_aseprite_android_AsepriteActivity_nativeOnTextInput
+      -Wl,--undefined=Java_org_aseprite_android_AsepriteActivity_nativeOnOpenFile
+      -Wl,--undefined=Java_org_aseprite_android_AsepriteActivity_nativeOnBackPressed)
+  else()
+    add_executable(aseprite ${BUNDLE_PARAM}
+      main/main.cpp
+      ${main_resources})
+  endif()
   if(LAF_BACKEND STREQUAL "skia")
     if(WIN32)
       set_target_properties(aseprite PROPERTIES WIN32_EXECUTABLE true)
@@ -234,7 +245,8 @@ if(ENABLE_ASEPRITE_EXE)
   endif()
 
   install(TARGETS aseprite
-    ${INSTALL_OPT} DESTINATION bin)
+    ${INSTALL_OPT} DESTINATION bin
+    LIBRARY DESTINATION lib)
 
   install(DIRECTORY ../data
     DESTINATION share/aseprite)
