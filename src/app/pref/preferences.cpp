@@ -70,6 +70,13 @@ Preferences::Preferences() : app::gen::GlobalPref("")
 
   load();
 
+#if LAF_ANDROID
+  // A 200% UI is easier to use with touch on a phone or tablet. Keep an
+  // existing preference unchanged so users can still choose another scale.
+  if (firstTime)
+    general.uiScale(2);
+#endif
+
   // Create a connection with the default document preferences grid
   // bounds to sync the default grid bounds for new sprites in the
   // "doc" layer.
