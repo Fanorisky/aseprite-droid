@@ -64,6 +64,10 @@ Preferences::Preferences() : app::gen::GlobalPref("")
     experimental.useNativeFileDialog.setDefaultValue(false);
 #endif
 
+#if LAF_ANDROID
+  experimental.useNativeFileDialog.setDefaultValue(true);
+#endif
+
   load();
 
   // Create a connection with the default document preferences grid

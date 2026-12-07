@@ -38,6 +38,7 @@
 #include "app/ui/status_bar.h"
 #include "app/ui/timeline/timeline.h"
 #include "app/ui/toolbar.h"
+#include "app/ui/touch_bar.h"
 #include "app/ui/workspace.h"
 #include "app/ui/workspace_tabs.h"
 #include "app/ui_context.h"
@@ -179,6 +180,12 @@ void MainWindow::initialize()
 
   m_dock->dock(ui::CENTER, m_customizableDockPlaceholder.get());
 
+#if LAF_ANDROID
+  // Big buttons for touch screens (undo/redo/modifiers/etc.)
+  m_touchBar = std::make_unique<TouchBar>();
+  m_dock->dock(ui::RIGHT, m_touchBar.get());
+#endif
+
   // After the user resizes the dock we save the updated layout
   m_saveDockLayoutConn = m_customizableDock->UserResizedDock.connect(&MainWindow::saveActiveLayout,
                                                                      this);
@@ -214,6 +221,7 @@ MainWindow::~MainWindow()
   m_customizableDock = nullptr;
 
   m_layoutSelector.reset();
+  m_touchBar.reset();
   m_scalePanic.reset();
 
 #ifdef ENABLE_SCRIPTING

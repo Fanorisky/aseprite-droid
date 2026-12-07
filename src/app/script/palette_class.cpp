@@ -238,7 +238,14 @@ int Palette_saveAs(lua_State* L)
     std::string absFn = base::get_absolute_path(fn);
     if (!ask_access(L, absFn.c_str(), FileAccessMode::Write, ResourceType::File))
       return luaL_error(L, "script doesn't have access to write file %s", absFn.c_str());
-    save_palette(absFn.c_str(), pal, pal->size(), (sprite ? sprite->colorSpace() : nullptr));
+    const bool saved =
+      save_palette(absFn.c_str(), pal, pal->size(), (sprite ? sprite->colorSpace() : nullptr));
+#if LAF_ANDROID
+    if (!saved)
+      return luaL_error(L, "could not save palette to Android document %s", absFn.c_str());
+#else
+    (void)saved;
+#endif
   }
   return 0;
 }

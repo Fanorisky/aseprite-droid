@@ -14,6 +14,12 @@
 
 #include "app/app.h"
 #include "app/commands/command.h"
+#if LAF_ANDROID
+  #include "app/commands/commands.h"
+  #include "app/context.h"
+  #include "app/file_selector.h"
+  #include "ui/alert.h"
+#endif
 #include "app/ini_file.h"
 #include "app/launcher.h"
 #include "base/fs.h"
@@ -54,7 +60,30 @@ void OpenScriptFolderCommand::onExecute(Context* context)
        << "  https://github.com/aseprite/api\n"
        << "\n";
   }
+#if LAF_ANDROID
+  base::paths selected;
+  if (!app::show_file_selector("Import Lua Scripts",
+                               "",
+                               { "lua" },
+                               FileSelectorType::OpenMultiple,
+                               selected))
+    return;
+
+  for (const auto& filename : selected) {
+    if (!base::has_file_extension(filename, { "lua" }))
+      continue;
+    const auto destination = base::join_path(path, base::get_file_name(filename));
+    if (base::is_file(destination) &&
+        ui::Alert::show("Replace Script<<A script with this name already exists.||&Replace||&Cancel") !=
+          1)
+      continue;
+    base::copy_file(filename, destination, true);
+  }
+
+  context->executeCommand(Commands::instance()->byId(CommandId::Refresh()));
+#else
   app::launcher::open_folder(path);
+#endif
 }
 
 Command* CommandFactory::createOpenScriptFolderCommand()

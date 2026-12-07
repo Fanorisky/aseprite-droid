@@ -17,6 +17,9 @@
 #include "app/commands/command.h"
 #include "app/commands/params.h"
 #include "app/context.h"
+#if LAF_ANDROID
+  #include "app/file_selector.h"
+#endif
 #include "app/i18n/strings.h"
 #include "app/pref/preferences.h"
 #include "app/resource_finder.h"
@@ -63,6 +66,20 @@ void RunScriptCommand::onLoadParams(const Params& params)
 
 void RunScriptCommand::onExecute(Context* context)
 {
+#if LAF_ANDROID
+  if (m_filename.empty() && context->isUIAvailable()) {
+    base::paths selected;
+    if (!app::show_file_selector("Run Lua Script",
+                                 "",
+                                 { "lua" },
+                                 FileSelectorType::Open,
+                                 selected) ||
+        selected.empty())
+      return;
+    m_filename = selected.front();
+    m_params.set("filename", m_filename.c_str());
+  }
+#endif
   if (context->isUIAvailable()) {
     int ret = OptionalAlert::show(Preferences::instance().scripts.showRunScriptAlert,
                                   1, // Yes is the default option when the alert dialog is disabled

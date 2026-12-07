@@ -243,6 +243,9 @@ void SaveFileBaseCommand::saveDocumentInBackground(const Context* context,
   }
 
   if (fop->hasError()) {
+#if LAF_ANDROID
+    const_cast<Context*>(context)->setCommandResult(CommandResult::kError);
+#endif
     Console console;
     console.printf(fop->error().c_str());
 
@@ -254,6 +257,9 @@ void SaveFileBaseCommand::saveDocumentInBackground(const Context* context,
   }
   // If the job was cancelled, mark the document as modified.
   else if (fop->isStop()) {
+#if LAF_ANDROID
+    const_cast<Context*>(context)->setCommandResult(CommandResult::kCanceled);
+#endif
     document->impossibleToBackToSavedState();
   }
   else {

@@ -39,6 +39,9 @@
 #include "base/memory.h"
 #include "base/string.h"
 #include "doc/sprite.h"
+#if LAF_ANDROID
+  #include "os/mobile.h"
+#endif
 #include "os/error.h"
 #include "os/screen.h"
 #include "os/surface.h"
@@ -124,6 +127,14 @@ static bool create_main_window(bool gpuAccel, bool& maximized, std::string& last
   // Scale is equal to 0 when it's the first time the program is
   // executed.
   int scale = Preferences::instance().general.screenScale();
+
+#if LAF_ANDROID
+  // Use a scale according to the screen density in the first run
+  if (scale == 0) {
+    scale = os::default_screen_scale();
+    Preferences::instance().general.screenScale(scale);
+  }
+#endif
 
   const os::SystemRef system = os::System::instance();
   try {

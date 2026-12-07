@@ -67,6 +67,10 @@ public:
 
   void notifyToolLoopModifiersChange(Editor* editor);
 
+#if LAF_ANDROID
+  void finishForSuspension(Editor* editor);
+#endif
+
   ExpandCelCanvas* expandCelCanvas() const;
 
 private:

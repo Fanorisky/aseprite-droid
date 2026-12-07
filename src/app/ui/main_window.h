@@ -42,6 +42,7 @@ class PreviewEditorWindow;
 class StatusBar;
 class Timeline;
 class ToolBar;
+class TouchBar;
 class Workspace;
 class WorkspaceTabs;
 
@@ -146,6 +147,7 @@ private:
   std::unique_ptr<MainMenuBar> m_menuBar;
   std::unique_ptr<Notifications> m_notifications;
   std::unique_ptr<LayoutSelector> m_layoutSelector;
+  std::unique_ptr<TouchBar> m_touchBar;
   std::unique_ptr<StatusBar> m_statusBar;
   std::unique_ptr<ColorBar> m_colorBar;
   std::unique_ptr<ContextBar> m_contextBar;

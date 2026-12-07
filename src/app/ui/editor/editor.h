@@ -121,6 +121,10 @@ public:
   bool isMovingPixels() const;
   void dropMovingPixels();
 
+#if LAF_ANDROID
+  void prepareForSuspension();
+#endif
+
   // Changes the state of the editor.
   void setState(const EditorStatePtr& newState);
 

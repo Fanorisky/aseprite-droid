@@ -23,6 +23,10 @@
 #include "base/sha1.h"
 #include "fmt/format.h"
 #include "ui/widget_type.h"
+#if LAF_ANDROID
+  #include "os/android/android_app.h"
+  #include <cerrno>
+#endif
 
 #include "script_access.xml.h"
 
@@ -76,6 +80,44 @@ static struct {
 // Map from .lua file name -> sha1
 std::unordered_map<std::string, std::string> g_keys;
 
+#if LAF_ANDROID
+struct AndroidOutput {
+  std::string filename;
+  lua_CFunction close;
+};
+
+std::unordered_map<luaL_Stream*, AndroidOutput> g_androidOutputs;
+
+int close_android_output(lua_State* L)
+{
+  auto* stream = static_cast<luaL_Stream*>(luaL_checkudata(L, 1, LUA_FILEHANDLE));
+  const auto it = g_androidOutputs.find(stream);
+  if (it == g_androidOutputs.end())
+    return luaL_fileresult(L, 0, nullptr);
+  const AndroidOutput output = it->second;
+  g_androidOutputs.erase(it);
+  const int results = output.close(L);
+  if (lua_toboolean(L, -results) && !os::android_commit_document(output.filename)) {
+    lua_pop(L, results);
+    luaL_pushfail(L);
+    lua_pushstring(L, os::android_document_error().c_str());
+    lua_pushinteger(L, EIO);
+    return 3;
+  }
+  return results;
+}
+
+void track_android_output(lua_State* L, const std::string& filename)
+{
+  if (auto* stream = static_cast<luaL_Stream*>(luaL_testudata(L, -1, LUA_FILEHANDLE))) {
+    if (stream->closef && stream->closef != close_android_output) {
+      g_androidOutputs.emplace(stream, AndroidOutput{ filename, stream->closef });
+      stream->closef = close_android_output;
+    }
+  }
+}
+#endif
+
 std::string get_key(const std::string& source)
 {
   auto it = g_keys.find(source);
@@ -120,14 +162,22 @@ int secure_io_open(lua_State* L)
   std::string absFilename = base::get_absolute_path(luaL_checkstring(L, 1));
 
   FileAccessMode mode = FileAccessMode::Read; // Read is the default access
-  if (lua_tostring(L, 2) && std::strchr(lua_tostring(L, 2), 'w') != nullptr) {
+  if (lua_tostring(L, 2) &&
+      (std::strchr(lua_tostring(L, 2), 'w') != nullptr ||
+       std::strchr(lua_tostring(L, 2), 'a') != nullptr ||
+       std::strchr(lua_tostring(L, 2), '+') != nullptr)) {
     mode = FileAccessMode::Write;
   }
 
   if (!ask_access(L, absFilename.c_str(), mode, ResourceType::File)) {
     return luaL_error(L, "the script doesn't have access to file '%s'", absFilename.c_str());
   }
-  return replaced_functions[io_open].origfunc(L);
+  const int results = replaced_functions[io_open].origfunc(L);
+#if LAF_ANDROID
+  if (mode == FileAccessMode::Write && results == 1)
+    track_android_output(L, absFilename);
+#endif
+  return results;
 }
 
 int secure_io_popen(lua_State* L)
@@ -166,14 +216,20 @@ int secure_io_input(lua_State* L)
 
 int secure_io_output(lua_State* L)
 {
+  std::string absFilename;
   if (auto fn = lua_tostring(L, 1)) {
-    std::string absFilename = base::get_absolute_path(fn);
+    absFilename = base::get_absolute_path(fn);
 
     if (!ask_access(L, absFilename.c_str(), FileAccessMode::Write, ResourceType::File)) {
       return luaL_error(L, "the script doesn't have access to file '%s'", absFilename.c_str());
     }
   }
-  return replaced_functions[io_output].origfunc(L);
+  const int results = replaced_functions[io_output].origfunc(L);
+#if LAF_ANDROID
+  if (!absFilename.empty() && results == 1)
+    track_android_output(L, absFilename);
+#endif
+  return results;
 }
 
 int secure_os_execute(lua_State* L)

@@ -38,6 +38,11 @@
 #include "app/ui/context_bar.h"
 #include "app/ui/doc_view.h"
 #include "app/ui/editor/drawing_state.h"
+#if LAF_ANDROID
+  #include "app/ui/editor/moving_cel_state.h"
+  #include "app/ui/editor/writing_text_state.h"
+  #include "ui/display.h"
+#endif
 #include "app/ui/editor/editor_customization_delegate.h"
 #include "app/ui/editor/editor_decorator.h"
 #include "app/ui/editor/editor_render.h"
@@ -3219,6 +3224,28 @@ void Editor::dropMovingPixels()
   ASSERT(isMovingPixels());
   backToPreviousState();
 }
+
+#if LAF_ANDROID
+void Editor::prepareForSuspension()
+{
+  stop();
+  const EditorStatePtr state = m_state;
+  if (auto* drawing = dynamic_cast<DrawingState*>(state.get()))
+    drawing->finishForSuspension(this);
+  else if (isMovingPixels())
+    dropMovingPixels();
+  else if (dynamic_cast<MovingCelState*>(state.get()) && display()) {
+    ui::MouseMessage release(ui::kMouseUpMessage,
+                             ui::PointerType::Touch,
+                             ui::kButtonLeft,
+                             ui::kKeyNoneModifier,
+                             display()->lastMousePos());
+    state->onMouseUp(this, &release);
+  }
+  else if (dynamic_cast<WritingTextState*>(state.get()))
+    backToPreviousState();
+}
+#endif
 
 void Editor::invalidateCanvas()
 {

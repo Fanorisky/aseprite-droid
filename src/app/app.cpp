@@ -23,6 +23,10 @@
 #include "app/commands/commands.h"
 #include "app/console.h"
 #include "app/crash/data_recovery.h"
+#if LAF_ANDROID
+  #include "app/ui/touch_bar.h"
+  #include "os/mobile.h"
+#endif
 #include "app/drm.h"
 #include "app/extensions.h"
 #include "app/file/file.h"
@@ -87,6 +91,7 @@
   #include "app/util/decode_webp.h"
 #endif
 
+#include <chrono>
 #include <cstdio>
 #include <iostream>
 #include <memory>
@@ -392,6 +397,40 @@ int App::initialize(const AppOptions& options)
     // Show the main window (this is not modal, the code continues)
     m_mainWindow->openWindow();
 
+#if LAF_ANDROID
+    // Touch gestures: two-finger tap = undo, three-finger tap = redo
+    os::set_touch_gesture_handler([](os::TouchGesture gesture) {
+      switch (gesture) {
+        case os::TouchGesture::TwoFingerTap:   TouchBar::executeCommand(CommandId::Undo()); break;
+        case os::TouchGesture::ThreeFingerTap: TouchBar::executeCommand(CommandId::Redo()); break;
+      }
+    });
+
+    // Save backups of the modified sprites when the app goes to
+    // background (Android can kill the process at any time)
+    os::set_app_pause_handler([] {
+      if (auto* app = App::instance()) {
+        try {
+          if (Editor* editor = Editor::activeEditor())
+            editor->prepareForSuspension();
+        }
+        catch (const std::exception& ex) {
+          LOG(ERROR, "APP: Could not finish editor operation before suspension: %s\n", ex.what());
+        }
+        if (auto* recovery = app->dataRecovery()) {
+          if (!recovery->backupNowAndWait(std::chrono::milliseconds(1500)))
+            LOG(ERROR, "APP: Background backup could not finish before suspension\n");
+        }
+        try {
+          Preferences::instance().save();
+        }
+        catch (const std::exception& ex) {
+          LOG(ERROR, "APP: Could not save preferences before suspension: %s\n", ex.what());
+        }
+      }
+    });
+#endif
+
 #if LAF_LINUX // TODO check why this is required and we cannot call
               //      updateAllDisplays() on Linux/X11
     // Redraw the whole screen.
@@ -627,6 +666,10 @@ void App::run(const bool runGuiManager)
 // Finishes the Aseprite application.
 App::~App()
 {
+#if LAF_ANDROID
+  os::set_app_pause_handler({});
+  os::set_touch_gesture_handler({});
+#endif
   try {
     LOG("APP: Exit\n");
     ASSERT(m_instance == this);

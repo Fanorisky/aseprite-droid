@@ -141,6 +141,25 @@ void DrawingState::notifyToolLoopModifiersChange(Editor* editor)
     m_toolLoopManager->notifyToolLoopModifiersChange();
 }
 
+#if LAF_ANDROID
+void DrawingState::finishForSuspension(Editor* editor)
+{
+  m_delayedMouseMove.stopTimer();
+  if (m_toolLoopManager && !m_toolLoopManager->isCanceled()) {
+    handleMouseMovement();
+    m_toolLoopManager->releaseButton(m_lastPointer);
+  }
+  if (m_toolLoop && m_toolLoop->isSelectionToolLoop())
+    m_toolLoop->clearSelectionToolMask(true);
+
+  destroyLoop(editor);
+  editor->backToPreviousState();
+  if (editor->hasCapture())
+    editor->releaseMouse();
+  App::instance()->timeline()->updateUsingEditor(editor);
+}
+#endif
+
 void DrawingState::onBeforePopState(Editor* editor)
 {
   m_beforeCmdConn.disconnect();

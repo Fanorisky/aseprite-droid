@@ -229,7 +229,13 @@ int Sprite_saveAs_base(lua_State* L, std::string& absFn)
     params.set("useUI", "false");
     appCtx->executeCommand(saveCommand, params);
 
+#if LAF_ANDROID
+    result = (appCtx->commandResult().type() == CommandResult::kOk);
+    if (!result)
+      absFn.clear();
+#else
     result = true;
+#endif
   }
   lua_pushboolean(L, result);
   return 1;
