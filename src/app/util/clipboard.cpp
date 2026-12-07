@@ -37,6 +37,9 @@
 #include "app/util/new_image_from_mask.h"
 #include "app/util/slice_utils.h"
 #include "clip/clip.h"
+#if LAF_ANDROID
+  #include "os/mobile.h"
+#endif
 #include "doc/algorithm/shrink_bounds.h"
 #include "doc/blend_image.h"
 #include "doc/doc.h"
@@ -189,6 +192,12 @@ Clipboard::~Clipboard()
 
 void Clipboard::setClipboardText(const std::string& text)
 {
+#if LAF_ANDROID
+  // Use the system clipboard for text
+  m_data->text = text;
+  os::set_clipboard_text(text);
+  return;
+#endif
   if (use_native_clipboard()) {
     clip::set_text(text);
   }
@@ -199,6 +208,12 @@ void Clipboard::setClipboardText(const std::string& text)
 
 bool Clipboard::getClipboardText(std::string& text)
 {
+#if LAF_ANDROID
+  if (os::get_clipboard_text(text))
+    return true;
+  text = m_data->text;
+  return true;
+#endif
   if (use_native_clipboard()) {
     return clip::get_text(text);
   }
@@ -210,6 +225,10 @@ bool Clipboard::getClipboardText(std::string& text)
 
 bool Clipboard::hasClipboardText()
 {
+#if LAF_ANDROID
+  std::string text;
+  return os::get_clipboard_text(text) && !text.empty();
+#endif
   if (use_native_clipboard()) {
     return clip::has(clip::text_format());
   }

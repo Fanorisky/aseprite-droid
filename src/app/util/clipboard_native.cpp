@@ -13,6 +13,22 @@
 
 #include "app/i18n/strings.h"
 #include "base/serialization.h"
+#if LAF_ANDROID
+  #include "app/context.h"
+  #include "app/doc.h"
+  #include "app/file/file.h"
+  #include "base/convert_to.h"
+  #include "base/fs.h"
+  #include "base/uuid.h"
+  #include "doc/cel.h"
+  #include "doc/image_ref.h"
+  #include "doc/layer.h"
+  #include "doc/sprite.h"
+  #include "os/android/android_app.h"
+  #include "os/mobile.h"
+  #include "os/surface.h"
+  #include "render/render.h"
+#endif
 #include "clip/clip.h"
 #include "doc/color_scales.h"
 #include "doc/file/hex_file.h"
@@ -81,6 +97,10 @@ void custom_error_handler(clip::ErrorCode code)
 
 void Clipboard::clearNativeContent()
 {
+#if LAF_ANDROID
+  os::set_clipboard_text("");
+  return;
+#endif
   clip::lock l(native_window_handle());
   l.clear();
 }
@@ -93,6 +113,9 @@ void Clipboard::registerNativeFormats()
 
 bool Clipboard::hasNativeBitmap() const
 {
+#if LAF_ANDROID
+  return os::android_has_clipboard_image();
+#endif
   InhibitClipErrors ice;
   return clip::has(clip::image_format());
 }
@@ -103,6 +126,64 @@ bool Clipboard::setNativeBitmap(const doc::Image* image,
                                 const doc::Tileset* tileset,
                                 const doc::color_t indexMaskColor)
 {
+#if LAF_ANDROID
+  if (!image)
+    return false;
+
+  doc::ImageRef rgba;
+  if (image->isTilemap()) {
+    if (!tileset || !tileset->sprite())
+      return false;
+    const auto bounds = tileset->grid().tileToCanvas(image->bounds());
+    rgba.reset(doc::Image::create(doc::IMAGE_RGB, bounds.w, bounds.h));
+    rgba->clear(0);
+    doc::Cel cel(doc::frame_t(0), doc::ImageRef(doc::Image::createCopy(image)));
+    render::Render renderer;
+    renderer.renderCel(rgba.get(),
+                       &cel,
+                       tileset->sprite(),
+                       image,
+                       tileset,
+                       palette,
+                       gfx::RectF(0, 0, bounds.w, bounds.h),
+                       gfx::Clip(rgba->bounds()),
+                       255,
+                       doc::BlendMode::SRC);
+  }
+  else {
+    rgba.reset(doc::Image::create(doc::IMAGE_RGB, image->width(), image->height()));
+    for (int y = 0; y < image->height(); ++y) {
+      for (int x = 0; x < image->width(); ++x) {
+        doc::color_t c = image->getPixel(x, y);
+        if (image->pixelFormat() == doc::IMAGE_INDEXED) {
+          if (!palette)
+            return false;
+          c = (c == indexMaskColor ? 0 : palette->getEntry(c));
+        }
+        else if (image->pixelFormat() == doc::IMAGE_GRAYSCALE) {
+          c = doc::rgba(doc::graya_getv(c), doc::graya_getv(c), doc::graya_getv(c), doc::graya_geta(c));
+        }
+        rgba->putPixel(x, y, c);
+      }
+    }
+  }
+
+  Context context;
+  auto* sprite = doc::Sprite::MakeStdSprite(
+    doc::ImageSpec(doc::ColorMode::RGB, rgba->width(), rgba->height()), 256);
+  std::unique_ptr<Doc> document(new Doc(sprite));
+  Image* dst = sprite->root()->firstLayer()->cel(doc::frame_t(0))->image();
+  for (int y = 0; y < rgba->height(); ++y)
+    for (int x = 0; x < rgba->width(); ++x)
+      dst->putPixel(x, y, rgba->getPixel(x, y));
+  const auto filename = base::join_path(
+    base::get_temp_path(),
+    "clipboard-" + base::convert_to<std::string>(base::Uuid::Generate()) + ".png");
+  document->setFilename(filename);
+  if (save_document(&context, document.get()) != 0)
+    return false;
+  return os::android_set_clipboard_image(filename);
+#endif
   clip::lock l(native_window_handle());
   if (!l.locked())
     return false;
@@ -206,6 +287,24 @@ bool Clipboard::setNativeBitmap(const doc::Image* image,
 
 bool Clipboard::getNativeBitmap(NativeData& data)
 {
+#if LAF_ANDROID
+  if (os::android_is_own_clipboard_image())
+    return false;
+  const auto filename = os::android_get_clipboard_image();
+  if (filename.empty())
+    return false;
+  auto surface = os::System::instance()->loadRgbaSurface(filename.c_str());
+  if (!surface)
+    return false;
+  data.image.reset(doc::Image::create(doc::IMAGE_RGB, surface->width(), surface->height()));
+  for (int y = 0; y < surface->height(); ++y) {
+    for (int x = 0; x < surface->width(); ++x) {
+      const auto c = surface->getPixel(x, y);
+      data.image->putPixel(x, y, doc::rgba(gfx::getr(c), gfx::getg(c), gfx::getb(c), gfx::geta(c)));
+    }
+  }
+  return true;
+#endif
   clip::lock l(native_window_handle());
   if (!l.locked())
     return false;
@@ -320,6 +419,14 @@ bool Clipboard::getNativeBitmap(NativeData& data)
 
 bool Clipboard::getNativeBitmapSize(gfx::Size* size)
 {
+#if LAF_ANDROID
+  NativeData data;
+  if (getNativeBitmap(data) && data.image) {
+    *size = data.image->size();
+    return true;
+  }
+  return false;
+#endif
   // Don't show errors when we are trying to get the size of the image
   // only. (E.g. don't show "invalid image format error")
   InhibitClipErrors inhibitErrors;
@@ -336,11 +443,13 @@ bool Clipboard::getNativeBitmapSize(gfx::Size* size)
 
 bool Clipboard::setNativePalette(const doc::Palette* palette, const doc::PalettePicks& picks)
 {
+#if !LAF_ANDROID
   clip::lock l(native_window_handle());
   if (!l.locked())
     return false;
 
   l.clear();
+#endif
 
   // Save the palette in hex format as text
   std::stringstream os;
@@ -352,8 +461,12 @@ bool Clipboard::setNativePalette(const doc::Palette* palette, const doc::Palette
                            os);
 
   std::string value = os.str();
+#if LAF_ANDROID
+  return os::set_clipboard_text(value);
+#else
   l.set_data(clip::text_format(), value.c_str(), value.size());
   return true;
+#endif
 }
 
 } // namespace app
