@@ -119,6 +119,11 @@ void DataRecovery::launchSearch()
   });
 }
 
+bool DataRecovery::backupNowAndWait(std::chrono::milliseconds timeout)
+{
+  return !m_backup || m_backup->backupNowAndWait(timeout);
+}
+
 bool DataRecovery::hasRecoverySessions() const
 {
   std::unique_lock<std::mutex> lock(m_sessionsMutex);

@@ -14,6 +14,9 @@
 #include "base/fs.h"
 #include "doc/image.h"
 #include "doc/mask.h"
+#if LAF_ANDROID
+  #include "os/android/android_app.h"
+#endif
 
 #include <memory>
 
@@ -79,10 +82,16 @@ Mask* load_msk_file(const char* filename)
 // Saves an Animator Pro MSK file (really a PIC file)
 int save_msk_file(const Mask* mask, const char* filename)
 {
-  if (mask->bitmap())
-    return save_pic_file(filename, mask->bounds().x, mask->bounds().y, NULL, mask->bitmap());
-  else
+  if (!mask->bitmap())
     return -1;
+
+  const int result =
+    save_pic_file(filename, mask->bounds().x, mask->bounds().y, NULL, mask->bitmap());
+#if LAF_ANDROID
+  if (result == 0 && !os::android_commit_document(filename))
+    return -1;
+#endif
+  return result;
 }
 
 } // namespace app

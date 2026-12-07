@@ -15,6 +15,7 @@
 #include "obs/signal.h"
 
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -33,6 +34,8 @@ public:
 
   // Launches the thread to search for sessions.
   void launchSearch();
+
+  bool backupNowAndWait(std::chrono::milliseconds timeout);
 
   bool isSearching() const { return m_searching; }
 

@@ -14,7 +14,9 @@
 #include "app/docs_observer.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -35,6 +37,9 @@ public:
 
   void stop();
 
+  // Waits at most timeout for a backup pass requested by the UI thread.
+  bool backupNowAndWait(std::chrono::milliseconds timeout);
+
   void onAddDocument(Doc* document) override;
   void onRemoveDocument(Doc* document) override;
 
@@ -54,6 +59,12 @@ private:
   // Used to wakeup the backgroundThread() when we have to stop the
   // thread that saves backups (i.e. when we are closing the application).
   std::condition_variable m_wakeup;
+
+  std::atomic<std::uint64_t> m_requestedBackup{ 0 };
+  std::atomic<std::uint64_t> m_completedBackup{ 0 };
+  std::mutex m_completionMutex;
+  std::condition_variable m_backupFinished;
+  bool m_lastBackupSucceeded = false;
 
   std::thread m_thread;
 };

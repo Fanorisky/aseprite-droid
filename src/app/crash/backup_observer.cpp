@@ -77,8 +77,28 @@ BackupObserver::~BackupObserver()
 
 void BackupObserver::stop()
 {
-  m_done = true;
+  {
+    std::lock_guard<std::mutex> lock(m_completionMutex);
+    m_done = true;
+  }
   m_wakeup.notify_one();
+  m_backupFinished.notify_all();
+}
+
+bool BackupObserver::backupNowAndWait(std::chrono::milliseconds timeout)
+{
+  std::unique_lock<std::mutex> lock(m_completionMutex);
+  if (m_done)
+    return false;
+
+  const auto request = ++m_requestedBackup;
+  m_wakeup.notify_one();
+  return m_backupFinished.wait_for(lock,
+                                   timeout,
+                                   [this, request] {
+                                     return m_completedBackup >= request || m_done;
+                                   }) &&
+         !m_done && m_lastBackupSucceeded;
 }
 
 void BackupObserver::onAddDocument(Doc* document)
@@ -127,7 +147,6 @@ void BackupObserver::onRemoveDocument(Doc* doc)
 
 void BackupObserver::backgroundThread()
 {
-  std::unique_lock<std::mutex> lock(m_mutex);
   base::this_thread::set_name("backup");
 
   int normalPeriod = int(60.0 * m_config->dataRecoveryPeriod);
@@ -140,7 +159,16 @@ void BackupObserver::backgroundThread()
   int waitFor = normalPeriod;
 
   while (!m_done) {
-    m_wakeup.wait_for(lock, std::chrono::seconds(waitFor));
+    std::uint64_t request;
+    {
+      std::unique_lock<std::mutex> lock(m_completionMutex);
+      m_wakeup.wait_for(lock, std::chrono::seconds(waitFor), [this] {
+        return m_done || m_requestedBackup > m_completedBackup;
+      });
+      request = m_requestedBackup.load();
+    }
+
+    std::unique_lock<std::mutex> lock(m_mutex);
 
     RECO_TRACE("RECO: Start backup process for %d documents\n",
                m_documents.size() + m_closedDocs.size());
@@ -174,6 +202,14 @@ void BackupObserver::backgroundThread()
     }
 
     waitFor = (somethingLocked ? lockedPeriod : normalPeriod);
+    lock.unlock();
+
+    {
+      std::lock_guard<std::mutex> completionLock(m_completionMutex);
+      m_lastBackupSucceeded = !somethingLocked;
+      m_completedBackup = request;
+    }
+    m_backupFinished.notify_all();
 
     RECO_TRACE("RECO: Backup process done (%.16g)\n", chrono.elapsed());
   }

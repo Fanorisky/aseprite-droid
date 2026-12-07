@@ -353,6 +353,12 @@ private:
     s.seekp(0);
     write32(s, MAGIC_NUMBER);
 
+#if LAF_ANDROID
+    s.close();
+    if (!s)
+      return false;
+#endif
+
     // Remove the older version
     if (versions.older() && base::is_file(oldfn))
       m_deleteFiles.push_back(oldfn);

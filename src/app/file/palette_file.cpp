@@ -27,6 +27,9 @@
 #include "doc/layer.h"
 #include "doc/palette.h"
 #include "doc/sprite.h"
+#if LAF_ANDROID
+  #include "os/android/android_app.h"
+#endif
 
 #include <cstring>
 
@@ -108,6 +111,9 @@ bool save_palette(const char* filename,
 {
   dio::FileFormat dioFormat = dio::detect_format_by_file_extension(filename);
   bool success = false;
+#if LAF_ANDROID
+  bool paletteFormat = true;
+#endif
 
   switch (dioFormat) {
     case dio::FileFormat::ACT_PALETTE: success = doc::file::save_act_file(pal, filename); break;
@@ -121,6 +127,9 @@ bool save_palette(const char* filename,
     case dio::FileFormat::PAL_PALETTE: success = doc::file::save_pal_file(pal, filename); break;
 
     default:                           {
+#if LAF_ANDROID
+      paletteFormat = false;
+#endif
       FileFormat* ff = FileFormatsManager::instance()->getFileFormat(dioFormat);
       if (!ff || !ff->support(FILE_SUPPORT_SAVE))
         break;
@@ -170,6 +179,10 @@ bool save_palette(const char* filename,
     }
   }
 
+#if LAF_ANDROID
+  if (success && paletteFormat)
+    success = os::android_commit_document(filename);
+#endif
   return success;
 }
 

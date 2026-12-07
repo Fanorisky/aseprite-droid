@@ -37,6 +37,9 @@
 #include "doc/algorithm/resize_image.h"
 #include "doc/doc.h"
 #include "fmt/format.h"
+#if LAF_ANDROID
+  #include "os/android/android_app.h"
+#endif
 #include "render/quantization.h"
 #include "render/render.h"
 #include "ui/alert.h"
@@ -999,6 +1002,16 @@ void FileOp::operate(IFileOpProgress* progress)
                      m_filename.c_str());
             break;
           }
+#if LAF_ANDROID
+          if (!hasError() && !isStop() && !os::android_commit_document(m_filename)) {
+            setError("Could not write \"%s\" to the selected Android document provider.\n"
+                     "For numbered sequences, use Save As > Choose export folder.\n"
+                     "The local copy is retained.\n%s\n",
+                     m_filename.c_str(),
+                     os::android_document_error().c_str());
+            break;
+          }
+#endif
         }
 
         m_seq.progress_offset += m_seq.progress_fraction;
@@ -1022,12 +1035,25 @@ void FileOp::operate(IFileOpProgress* progress)
       if (!m_format->save(this)) {
         setError("Error saving the sprite in the file \"%s\"\n", m_filename.c_str());
       }
+#if LAF_ANDROID
+      if (!hasError() && !isStop() && !os::android_commit_document(m_filename)) {
+        setError("Could not write \"%s\" to the selected Android document provider.\n"
+                 "The local copy is retained; try Save As to another location.\n%s\n",
+                 m_filename.c_str(),
+                 os::android_document_error().c_str());
+      }
+#endif
     }
 
     // Save special data from .aseprite-data file
     if (m_document && m_document->sprite() && !hasError() && !m_dataFilename.empty()) {
       try {
         save_aseprite_data_file(m_dataFilename, m_document);
+#if LAF_ANDROID
+        if (!isStop() && !os::android_commit_document(m_dataFilename))
+          setError("Could not write Android sidecar document \"%s\"\n",
+                   m_dataFilename.c_str());
+#endif
       }
       catch (const std::exception& ex) {
         setError("Error loading data file: %s\n", ex.what());

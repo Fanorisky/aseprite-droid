@@ -22,6 +22,7 @@
 #include "app/snap_to_grid.h"
 #include "app/util/autocrop.h"
 #include "base/convert_to.h"
+#include "base/exception.h"
 #include "base/fs.h"
 #include "base/fstream_path.h"
 #include "base/replace_string.h"
@@ -45,6 +46,9 @@
 #include "render/ordered_dither.h"
 #include "render/quantization.h"
 #include "render/render.h"
+#if LAF_ANDROID
+  #include "os/android/android_app.h"
+#endif
 #include "ver/info.h"
 
 #include <algorithm>
@@ -828,6 +832,18 @@ Doc* DocExporter::exportSheet(Context* ctx, base::task_token& token)
   // Save the metadata.
   if (osbuf)
     createDataFile(samples, os, texture);
+#if LAF_ANDROID
+  if (fos.is_open()) {
+    fos.flush();
+    const bool written = fos.good();
+    fos.close();
+    if (!written || !os::android_commit_document(m_dataFilename)) {
+      throw base::Exception("Could not save sprite sheet data to \"%s\". "
+                            "The local copy is retained.",
+                            m_dataFilename.c_str());
+    }
+  }
+#endif
   token.set_progress(0.95f);
 
   // Save the image files.
