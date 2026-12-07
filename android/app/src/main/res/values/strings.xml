@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aseprite</string>
+    <string name="share_document">Share file</string>
+    <string name="save_document">Save document</string>
+    <string name="save_one_file">Save a file</string>
+    <string name="save_export_folder">Choose a folder for animation or sprite sheet files</string>
+</resources>
