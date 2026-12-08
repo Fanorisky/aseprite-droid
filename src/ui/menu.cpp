@@ -838,6 +838,18 @@ void MenuBox::onSizeHint(SizeHintEvent& ev)
 bool MenuItem::onProcessMessage(Message* msg)
 {
   switch (msg->type()) {
+    case kMouseMoveMessage: {
+      const auto* mouseMsg = static_cast<MouseMessage*>(msg);
+      if (inBar() && mouseMsg->pointerType() == PointerType::Touch &&
+          mouseMsg->button() == kButtonNone) {
+        // Touch moves the pointer before a tap delivers its mouse press.
+        // Opening the menu here would let the press toggle it closed.
+        stopTimer();
+        return true;
+      }
+      break;
+    }
+
     case kMouseEnterMessage:
       // TODO theme specific!!
       invalidate();
