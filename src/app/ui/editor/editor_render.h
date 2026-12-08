@@ -31,7 +31,13 @@ class Tileset;
 } // namespace doc
 
 namespace os {
+class Paint;
+struct Sampling;
 class Surface;
+} // namespace os
+
+namespace ui {
+class Graphics;
 }
 
 namespace app {
@@ -97,6 +103,14 @@ public:
                    const int y,
                    const int opacity,
                    const doc::BlendMode blendMode);
+
+  static void drawZoomedSprite(ui::Graphics* g,
+                               os::Surface* surface,
+                               const gfx::Rect& spriteRect,
+                               const gfx::Rect& dest,
+                               const render::Projection& projection,
+                               const os::Sampling& sampling,
+                               const os::Paint& paint);
 
   static doc::ImageBufferPtr getRenderImageBuffer();
 

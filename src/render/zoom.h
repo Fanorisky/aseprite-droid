@@ -11,6 +11,8 @@
 
 #include "gfx/rect.h"
 
+#include <cmath>
+
 namespace render {
 
 class Zoom {
@@ -54,6 +56,13 @@ public:
   // rendering techniques.
   bool isSimpleZoomLevel() const { return (m_num == 1 || m_den == 1); }
 
+  // Sample just before the screen pixel center at fractional zoom.
+  // At a half-pixel boundary this agrees with rounding the edge up.
+  double pixelSampleOffset() const
+  {
+    return isSimpleZoomLevel() ? 0.0 : 0.5 - 0.5 / m_den;
+  }
+
   static Zoom fromScale(double scale);
   static Zoom fromLinearScale(int i);
   static int linearValues();
@@ -69,8 +78,20 @@ private:
 };
 
 template<>
+inline int Zoom::apply(int x) const
+{
+  if (!isSimpleZoomLevel())
+    return int(std::floor(apply<double>(x) + 0.5));
+
+  return x * m_num / m_den;
+}
+
+template<>
 inline int Zoom::remove(int x) const
 {
+  if (!isSimpleZoomLevel())
+    return int(std::floor(remove<double>(x + pixelSampleOffset())));
+
   if (x < 0)
     return (x * m_den / m_num) - 1;
   return (x * m_den / m_num);
@@ -78,6 +99,9 @@ inline int Zoom::remove(int x) const
 
 inline int Zoom::removeCeiling(int x) const
 {
+  if (!isSimpleZoomLevel())
+    return remove(x - 1) + 1;
+
   int v = x * m_den;
   if (x < 0)
     return (v / m_num);

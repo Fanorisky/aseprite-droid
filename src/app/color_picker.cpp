@@ -26,6 +26,7 @@
 #include "doc/tileset.h"
 #include "gfx/point.h"
 #include "render/get_sprite_pixel.h"
+#include "render/projection.h"
 
 #include <algorithm>
 
@@ -132,13 +133,15 @@ void ColorPicker::pickColor(const Site& site,
         }
       }
       else if (site.tilemapMode() == TilemapMode::Pixels) {
+        const auto samplingProjection =
+          proj.zoom().isSimpleZoomLevel() ? proj : render::Projection();
         m_color = app::Color::fromImage(
           sprite->pixelFormat(),
           render::get_sprite_pixel(sprite,
                                    pos.x,
                                    pos.y,
                                    site.frame(),
-                                   proj,
+                                   samplingProjection,
                                    pref.experimental.newBlend(),
                                    pref.experimental.composeGroups()));
       }

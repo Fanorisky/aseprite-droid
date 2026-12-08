@@ -15,6 +15,8 @@
 #include "app/pref/preferences.h"
 #include "app/render/shader_renderer.h"
 #include "app/render/simple_renderer.h"
+#include "os/surface.h"
+#include "ui/graphics.h"
 
 namespace app {
 
@@ -201,6 +203,52 @@ void EditorRender::renderImage(doc::Image* dst_image,
   m_renderer->renderImage(dst_image, src_image, pal, x, y, opacity, blendMode);
 }
 // static
+void EditorRender::drawZoomedSprite(ui::Graphics* g,
+                                   os::Surface* surface,
+                                   const gfx::Rect& spriteRect,
+                                   const gfx::Rect& dest,
+                                   const render::Projection& projection,
+                                   const os::Sampling& sampling,
+                                   const os::Paint& paint)
+{
+  const auto& zoom = projection.zoom();
+  gfx::Rect destClip = dest;
+  if (zoom.isSimpleZoomLevel()) {
+    if (projection.scaleX() < 1.0)
+      --destClip.w;
+    if (projection.scaleY() < 1.0)
+      --destClip.h;
+  }
+
+  ui::IntersectClip clip(g, destClip);
+  if (!clip)
+    return;
+
+  const gfx::Rect src(spriteRect.size());
+  if (zoom.isSimpleZoomLevel()) {
+    g->drawSurface(surface, src, dest, sampling, &paint);
+    return;
+  }
+
+  // Keep the same scale and sample positions when repainting part of the sprite.
+  const double shift = 0.5 - zoom.pixelSampleOffset();
+  const double x = dest.x - projection.applyX(spriteRect.x) + g->getInternalDeltaX() +
+                   projection.applyX<double>(spriteRect.x) + shift;
+  const double y = dest.y - projection.applyY(spriteRect.y) + g->getInternalDeltaY() +
+                   projection.applyY<double>(spriteRect.y) + shift;
+  gfx::Matrix transform;
+  transform.setScaleTranslate(projection.scaleX(), projection.scaleY(), x, y);
+
+  g->invalidate(dest);
+  auto* dstSurface = g->getInternalSurface();
+  os::SurfaceLock lockSrc(surface);
+  os::SurfaceLock lockDst(dstSurface);
+  g->save();
+  g->concat(transform);
+  dstSurface->drawSurface(surface, src, src, sampling, &paint);
+  g->restore();
+}
+
 doc::ImageBufferPtr EditorRender::getRenderImageBuffer()
 {
   if (!g_renderBuffer)

@@ -10,6 +10,7 @@
 #endif
 
 #include "base/debug.h"
+#include "base/platform.h"
 #include "render/zoom.h"
 
 #include <algorithm>
@@ -29,9 +30,29 @@ static int scales[][2] = {
   { 1,  4  },
   { 1,  3  },
   { 1,  2  },
+#if LAF_ANDROID
+  { 5,  8  },
+  { 3,  4  },
+  { 7,  8  },
+#endif
   { 1,  1  }, // 100%
+#if LAF_ANDROID
+  { 5,  4  },
+  { 3,  2  },
+  { 7,  4  },
+#endif
   { 2,  1  },
+#if LAF_ANDROID
+  { 9,  4  },
+  { 5,  2  },
+  { 11, 4  },
+#endif
   { 3,  1  },
+#if LAF_ANDROID
+  { 13, 4  },
+  { 7,  2  },
+  { 15, 4  },
+#endif
   { 4,  1  },
   { 5,  1  },
   { 6,  1  },
