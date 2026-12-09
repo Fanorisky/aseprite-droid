@@ -11,7 +11,9 @@
 
 #include "gfx/rect.h"
 
+#if LAF_ANDROID
 #include <cmath>
+#endif
 
 namespace render {
 
@@ -56,12 +58,15 @@ public:
   // rendering techniques.
   bool isSimpleZoomLevel() const { return (m_num == 1 || m_den == 1); }
 
+#if LAF_ANDROID
   // Sample just before the screen pixel center at fractional zoom.
   // At a half-pixel boundary this agrees with rounding the edge up.
   double pixelSampleOffset() const
   {
     return isSimpleZoomLevel() ? 0.0 : 0.5 - 0.5 / m_den;
   }
+
+#endif
 
   static Zoom fromScale(double scale);
   static Zoom fromLinearScale(int i);
@@ -77,6 +82,7 @@ private:
   double m_internalScale;
 };
 
+#if LAF_ANDROID
 template<>
 inline int Zoom::apply(int x) const
 {
@@ -86,11 +92,15 @@ inline int Zoom::apply(int x) const
   return x * m_num / m_den;
 }
 
+#endif
+
 template<>
 inline int Zoom::remove(int x) const
 {
+#if LAF_ANDROID
   if (!isSimpleZoomLevel())
     return int(std::floor(remove<double>(x + pixelSampleOffset())));
+#endif
 
   if (x < 0)
     return (x * m_den / m_num) - 1;
@@ -99,8 +109,10 @@ inline int Zoom::remove(int x) const
 
 inline int Zoom::removeCeiling(int x) const
 {
+#if LAF_ANDROID
   if (!isSimpleZoomLevel())
     return remove(x - 1) + 1;
+#endif
 
   int v = x * m_den;
   if (x < 0)

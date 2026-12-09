@@ -10,14 +10,23 @@
 #endif
 
 #include "base/debug.h"
-#include "base/platform.h"
 #include "render/zoom.h"
 
 #include <algorithm>
 
+#if LAF_ANDROID
+  #include <array>
+  #include <numeric>
+  #include <vector>
+#endif
+
 namespace render {
 
+#if LAF_ANDROID
+static constexpr int default_scales[][2] = {
+#else
 static int scales[][2] = {
+#endif
   { 1,  64 },
   { 1,  48 },
   { 1,  32 },
@@ -30,29 +39,9 @@ static int scales[][2] = {
   { 1,  4  },
   { 1,  3  },
   { 1,  2  },
-#if LAF_ANDROID
-  { 5,  8  },
-  { 3,  4  },
-  { 7,  8  },
-#endif
   { 1,  1  }, // 100%
-#if LAF_ANDROID
-  { 5,  4  },
-  { 3,  2  },
-  { 7,  4  },
-#endif
   { 2,  1  },
-#if LAF_ANDROID
-  { 9,  4  },
-  { 5,  2  },
-  { 11, 4  },
-#endif
   { 3,  1  },
-#if LAF_ANDROID
-  { 13, 4  },
-  { 7,  2  },
-  { 15, 4  },
-#endif
   { 4,  1  },
   { 5,  1  },
   { 6,  1  },
@@ -65,7 +54,38 @@ static int scales[][2] = {
   { 64, 1  },
 };
 
+#if LAF_ANDROID
+static const auto scales = [] {
+  using Scale = std::array<int, 2>;
+  std::vector<Scale> result;
+
+  // Retain the standard levels, including reciprocal scales such as 1/3.
+  for (const auto& scale : default_scales)
+    result.push_back({ scale[0], scale[1] });
+
+  // Divide each doubling from 1/64 to 64 into 16 steps. Proportional steps
+  // keep pinch zoom fine across the whole range, with at most a 6.25% jump.
+  // The final 64x endpoint is already included in the standard levels.
+  constexpr int steps = 16;
+  for (int doubling = 0; doubling < 12; ++doubling) {
+    for (int step = 0; step < steps; ++step) {
+      const int num = (steps + step) << doubling;
+      const int den = steps * 64;
+      const int divisor = std::gcd(num, den);
+      result.push_back({ num / divisor, den / divisor });
+    }
+  }
+
+  std::sort(result.begin(), result.end(), [](const Scale& a, const Scale& b) {
+    return a[0] * b[1] < b[0] * a[1];
+  });
+  result.erase(std::unique(result.begin(), result.end()), result.end());
+  return result;
+}();
+static const int scales_size = scales.size();
+#else
 static int scales_size = sizeof(scales) / sizeof(scales[0]);
+#endif
 
 Zoom::Zoom(int num, int den) : m_num(num), m_den(den)
 {

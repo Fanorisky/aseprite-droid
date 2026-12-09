@@ -64,6 +64,11 @@ void ZoomEntry::onValueChange()
 std::string ZoomEntry::onGetTextFromValue(int value)
 {
   render::Zoom zoom = render::Zoom::fromLinearScale(value);
+#if LAF_ANDROID
+  // Keep neighboring fine zoom levels distinguishable near the lower limit.
+  if (zoom.scale() < 0.1)
+    return fmt::format("{:.2f}", zoom.scale() * 100.0);
+#endif
   return fmt::format("{:.1f}", zoom.scale() * 100.0);
 }
 
