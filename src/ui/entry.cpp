@@ -10,6 +10,9 @@
 #endif
 
 #include "ui/entry.h"
+#if LAF_ANDROID
+#include "ui/ime_text.h"
+#endif
 
 #include "base/string.h"
 #include "os/system.h"
@@ -317,6 +320,42 @@ bool Entry::onProcessMessage(Message* msg)
         os::System::instance()->setTextInput(false);
       break;
 
+#if LAF_ANDROID
+    case kDeleteSurroundingTextMessage:
+      if (hasFocus() && onCanModify()) {
+        auto* deletion = static_cast<DeleteSurroundingTextMessage*>(msg);
+        const auto range = selectedRange();
+        const bool caretAtStart = !range.isEmpty() && m_caret == range.from;
+        const size_t begin = m_boxes[range.isEmpty() ? m_caret : range.from].from;
+        const size_t end = m_boxes[range.isEmpty() ? m_caret : range.to].from;
+        const auto result = delete_ime_surrounding_text(text(), begin, end,
+                                                       deletion->beforeLength(),
+                                                       deletion->afterLength(),
+                                                       deletion->codePoints());
+        if (result.text != text()) {
+          setText(result.text);
+          const auto caretFromByte = [this](size_t byte) {
+            int pos = 0;
+            while (pos < lastCaretPos() && m_boxes[pos].from < byte)
+              ++pos;
+            return pos;
+          };
+          const int first = caretFromByte(result.selectionBegin);
+          const int last = caretFromByte(result.selectionEnd);
+          if (first != last)
+            selectText(caretAtStart ? last : first, caretAtStart ? first : last);
+          else {
+            m_select = -1;
+            setCaretPos(first);
+          }
+          onChange();
+          invalidate();
+        }
+        return true;
+      }
+      break;
+
+#endif
     case kKeyDownMessage:
       if (hasFocus() && !isReadOnly()) {
         // Command to execute

@@ -154,6 +154,29 @@ private:
   bool m_isDead;
 };
 
+#if LAF_ANDROID
+class DeleteSurroundingTextMessage : public Message {
+public:
+  DeleteSurroundingTextMessage(int beforeLength, int afterLength, bool codePoints)
+    : Message(kDeleteSurroundingTextMessage, kKeyNoneModifier)
+    , m_beforeLength(beforeLength)
+    , m_afterLength(afterLength)
+    , m_codePoints(codePoints)
+  {
+  }
+
+  int beforeLength() const { return m_beforeLength; }
+  int afterLength() const { return m_afterLength; }
+  bool codePoints() const { return m_codePoints; }
+
+private:
+  int m_beforeLength;
+  int m_afterLength;
+  bool m_codePoints;
+};
+
+#endif
+
 class PaintMessage : public Message {
 public:
   PaintMessage(int count, const gfx::Rect& rect)

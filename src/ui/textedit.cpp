@@ -10,6 +10,9 @@
 #endif
 
 #include "ui/textedit.h"
+#if LAF_ANDROID
+#include "ui/ime_text.h"
+#endif
 
 #include "base/replace_string.h"
 #include "base/split_string.h"
@@ -151,6 +154,46 @@ bool TextEdit::onProcessMessage(Message* msg)
       onCaretPosChange();
       break;
     }
+#if LAF_ANDROID
+    case kDeleteSurroundingTextMessage: {
+      if (hasFocus() && onCanModify() && m_caret.isValid()) {
+        auto* deletion = static_cast<DeleteSurroundingTextMessage*>(msg);
+        const bool selected = m_selection.isValid() && !m_selection.isEmpty();
+        const bool caretAtStart = selected && m_caret == m_selection.start();
+        const size_t begin = selected ? m_selection.start().absolutePos() : m_caret.absolutePos();
+        const size_t end = selected ? m_selection.end().absolutePos() : begin;
+        const auto result = delete_ime_surrounding_text(text(), begin, end,
+                                                       deletion->beforeLength(),
+                                                       deletion->afterLength(),
+                                                       deletion->codePoints());
+        if (result.text != text()) {
+          m_selection.clear();
+          setText(result.text);
+          const auto caretFromByte = [this](size_t byte) {
+            Caret caret(&m_lines, 0, 0);
+            // Walk glyph boundaries, including newline positions. The IME
+            // range itself was calculated from code points, not glyphs.
+            while (size_t(caret.absolutePos()) < byte && caret.right()) {
+            }
+            return caret;
+          };
+          const auto first = caretFromByte(result.selectionBegin);
+          const auto last = caretFromByte(result.selectionEnd);
+          m_caret = caretAtStart ? first : last;
+          if (first != last) {
+            m_selection.set(first, last);
+            m_lockedSelectionStart = caretAtStart ? last : first;
+          }
+          onCaretPosChange();
+          m_drawCaret = true;
+          invalidate();
+          ensureCaretVisible();
+        }
+        return true;
+      }
+      break;
+    }
+#endif
     case kKeyDownMessage: {
       if (hasFocus() && onKeyDown(static_cast<KeyMessage*>(msg))) {
         m_drawCaret = true;

@@ -499,6 +499,19 @@ void Manager::generateMessagesFromOSEvents()
         break;
       }
 
+#if LAF_ANDROID
+      case os::Event::DeleteSurroundingText: {
+        auto* msg = new DeleteSurroundingTextMessage(osEvent.deleteBeforeLength(),
+                                                    osEvent.deleteAfterLength(),
+                                                    osEvent.deleteByCodePoints());
+        msg->setDisplay(display);
+        // Resolve focus when dispatching, after earlier pointer/key messages.
+        msg->setRecipient(this);
+        enqueueMessage(msg);
+        break;
+      }
+
+#endif
       case os::Event::KeyDown:
       case os::Event::KeyUp:   {
         Message* msg = new KeyMessage(
@@ -1706,6 +1719,15 @@ bool Manager::onProcessMessage(Message* msg)
 
     case kResizeDisplayMessage: onNewDisplayConfiguration(msg->display()); break;
 
+#if LAF_ANDROID
+    case kDeleteSurroundingTextMessage:
+      if (Widget* focus = getFocus()) {
+        if (focus->isVisible())
+          focus->sendMessage(msg);
+      }
+      return true;
+
+#endif
     case kKeyDownMessage:
     case kKeyUpMessage:         {
       KeyMessage* keymsg = static_cast<KeyMessage*>(msg);
@@ -1971,7 +1993,11 @@ bool Manager::sendMessageToWidget(Message* msg, Widget* widget)
     static const char* msg_name[] = {
       "kOpenMessage",         "kCloseMessage",     "kCloseDisplayMessage", "kResizeDisplayMessage",
       "kPaintMessage",        "kTimerMessage",     "kDropFilesMessage",    "kWinMoveMessage",
-      "kKeyDownMessage",      "kKeyUpMessage",     "kFocusEnterMessage",   "kFocusLeaveMessage",
+      "kKeyDownMessage",      "kKeyUpMessage",
+#if LAF_ANDROID
+      "kDeleteSurroundingTextMessage",
+#endif
+      "kFocusEnterMessage",   "kFocusLeaveMessage",
       "kMouseDownMessage",    "kMouseUpMessage",   "kDoubleClickMessage",  "kMouseEnterMessage",
       "kMouseLeaveMessage",   "kMouseMoveMessage", "kSetCursorMessage",    "kMouseWheelMessage",
       "kTouchMagnifyMessage", "kDragEnterMessage", "kDragLeaveMessage",    "kDragMessage",

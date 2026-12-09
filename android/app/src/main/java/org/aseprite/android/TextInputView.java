@@ -87,7 +87,9 @@ class TextInputView extends View {
         public boolean deleteSurroundingText(int beforeLength, int afterLength) {
             if (mComposing)
                 return super.deleteSurroundingText(beforeLength, afterLength);
-            deleteNativeText(beforeLength, afterLength);
+            if (beforeLength < 0 || afterLength < 0)
+                return false;
+            AsepriteActivity.deleteSurroundingText(beforeLength, afterLength, false);
             return true;
         }
 
@@ -95,20 +97,15 @@ class TextInputView extends View {
         public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength) {
             if (mComposing)
                 return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength);
-            deleteNativeText(beforeLength, afterLength);
+            if (beforeLength < 0 || afterLength < 0)
+                return false;
+            AsepriteActivity.deleteSurroundingText(beforeLength, afterLength, true);
             return true;
         }
 
         private static void sendKey(int keyCode) {
             AsepriteActivity.sendImeKey(keyCode, KeyEvent.ACTION_DOWN, 0);
             AsepriteActivity.sendImeKey(keyCode, KeyEvent.ACTION_UP, 0);
-        }
-
-        private static void deleteNativeText(int beforeLength, int afterLength) {
-            for (int i = 0; i < beforeLength; ++i)
-                sendKey(KeyEvent.KEYCODE_DEL);
-            for (int i = 0; i < afterLength; ++i)
-                sendKey(KeyEvent.KEYCODE_FORWARD_DEL);
         }
 
         @Override

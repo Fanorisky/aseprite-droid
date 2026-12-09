@@ -62,6 +62,8 @@ public class AsepriteActivity extends NativeActivity {
     private static native void nativeOnBackPressed();
     private static native void nativeOnDocumentPickerResult(String[] paths);
     private static native void nativeOnImeKey(int keyCode, int action, int metaState);
+    private static native void nativeOnDeleteSurroundingText(int beforeLength, int afterLength,
+                                                             boolean codePoints);
 
     private TextInputView mInputView;
     private ClipboardManager mClipboard;
@@ -1038,6 +1040,12 @@ public class AsepriteActivity extends NativeActivity {
     // Called from TextInputView (UI thread)
     static void sendText(String text) {
         nativeOnTextInput(text);
+    }
+
+    static void deleteSurroundingText(int beforeLength, int afterLength, boolean codePoints) {
+        // Resolve lengths against the native widget's current text and caret,
+        // including edits and cursor movement made outside the IME.
+        nativeOnDeleteSurroundingText(beforeLength, afterLength, codePoints);
     }
 
     static void sendImeKey(int keyCode, int action, int metaState) {

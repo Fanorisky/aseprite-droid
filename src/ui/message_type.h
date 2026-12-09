@@ -26,6 +26,9 @@ enum MessageType {
   // Keyboard related messages.
   kKeyDownMessage,    // When a key is pressed.
   kKeyUpMessage,      // When a key is released.
+#if LAF_ANDROID
+  kDeleteSurroundingTextMessage, // IME deletion in UTF-16 units or code points.
+#endif
   kFocusEnterMessage, // A widget gets the focus.
   kFocusLeaveMessage, // A widget loses the focus.
 
