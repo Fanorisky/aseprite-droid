@@ -577,6 +577,13 @@ public class AsepriteActivity extends NativeActivity {
     private String stageSaveDocument(Uri uri, String suggestedName) throws IOException {
         String path = stageDocument(uri, false, true);
         File file = new File(path);
+        // A SAVE_DOCUMENT picker normally returns a URI for a new provider
+        // entry. stageDocument() intentionally does not read from that URI,
+        // so there is no local source file yet. Materialize the empty working
+        // file before applying a format extension; File.renameTo() cannot
+        // rename a path that has not been created.
+        if (!file.exists() && !file.createNewFile())
+            throw new IOException("Cannot create the saved document");
         String name = file.getName();
         if (name.indexOf('.') < 0 && suggestedName != null) {
             int dot = suggestedName.lastIndexOf('.');
