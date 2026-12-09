@@ -80,6 +80,7 @@ Mask* load_msk_file(const char* filename)
 }
 
 // Saves an Animator Pro MSK file (really a PIC file)
+#if LAF_ANDROID
 int save_msk_file(const Mask* mask, const char* filename)
 {
   if (!mask->bitmap())
@@ -93,5 +94,14 @@ int save_msk_file(const Mask* mask, const char* filename)
 #endif
   return result;
 }
+#else
+int save_msk_file(const Mask* mask, const char* filename)
+{
+  if (mask->bitmap())
+    return save_pic_file(filename, mask->bounds().x, mask->bounds().y, NULL, mask->bitmap());
+  else
+    return -1;
+}
+#endif
 
 } // namespace app

@@ -120,6 +120,14 @@ bool Clipboard::hasNativeBitmap() const
   return clip::has(clip::image_format());
 }
 
+#if LAF_ANDROID
+bool Clipboard::hasMatchingNativeImage() const
+{
+  return m_nativeImageMatchesData && os::android_is_own_clipboard_image();
+}
+
+#endif
+
 bool Clipboard::setNativeBitmap(const doc::Image* image,
                                 const doc::Mask* mask,
                                 const doc::Palette* palette,
@@ -127,6 +135,9 @@ bool Clipboard::setNativeBitmap(const doc::Image* image,
                                 const doc::color_t indexMaskColor)
 {
 #if LAF_ANDROID
+  // Direct native writes (e.g. from Lua) replace the published image without
+  // updating m_data. Only setData() can associate it with the rich local copy.
+  m_nativeImageMatchesData = false;
   if (!image)
     return false;
 
@@ -288,8 +299,6 @@ bool Clipboard::setNativeBitmap(const doc::Image* image,
 bool Clipboard::getNativeBitmap(NativeData& data)
 {
 #if LAF_ANDROID
-  if (os::android_is_own_clipboard_image())
-    return false;
   const auto filename = os::android_get_clipboard_image();
   if (filename.empty())
     return false;

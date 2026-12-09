@@ -255,6 +255,26 @@ void Editor::destroyEditorSharedInternals()
     m_renderEngine.reset();
 }
 
+#if LAF_ANDROID
+bool Editor::isUsingNewRenderEngine() const
+{
+  ASSERT(m_sprite);
+  const bool referenceLayersNeedOldEngine =
+    m_sprite->hasVisibleReferenceLayers() &&
+    (m_proj.scaleX() > 1.0 || m_proj.scaleY() > 1.0);
+  return
+    // TODO add an option to the ShaderRenderer to work as the "old"
+    //      engine (screen pixel by screen pixel) or as the "new"
+    //      engine (sprite pixel by sprite pixel)
+    (m_renderEngine->type() == EditorRender::Type::kShaderRenderer) ||
+    // Draw fractional zoom from a sprite-sized surface, except when
+    // reference layers need the old screen-pixel renderer to preserve
+    // their sub-pixel positions at zoom levels above 100%.
+    (!referenceLayersNeedOldEngine &&
+     (!m_proj.zoom().isSimpleZoomLevel() ||
+      Preferences::instance().experimental.newRenderEngine()));
+}
+#else
 bool Editor::isUsingNewRenderEngine() const
 {
   ASSERT(m_sprite);
@@ -263,14 +283,13 @@ bool Editor::isUsingNewRenderEngine() const
     //      engine (screen pixel by screen pixel) or as the "new"
     //      engine (sprite pixel by sprite pixel)
     (m_renderEngine->type() == EditorRender::Type::kShaderRenderer) ||
-    // Draw fractional zoom from a sprite-sized surface.
-    !m_proj.zoom().isSimpleZoomLevel() ||
     (Preferences::instance().experimental.newRenderEngine()
      // Reference layers + zoom > 100% need the old render engine for
      // sub-pixel rendering.
      && (!m_sprite->hasVisibleReferenceLayers() ||
          (m_proj.scaleX() <= 1.0 && m_proj.scaleY() <= 1.0)));
 }
+#endif
 
 // static
 WidgetType Editor::Type()
@@ -677,10 +696,15 @@ void Editor::drawOneSpriteUnclippedRect(ui::Graphics* g,
     rc2 = expose; // New engine, exposed rectangle (without zoom)
     dest.x = dx + m_padding.x + m_proj.applyX(rc2.x);
     dest.y = dy + m_padding.y + m_proj.applyY(rc2.y);
+#if LAF_ANDROID
     if (m_proj.zoom().isSimpleZoomLevel())
       dest.setSize(gfx::Size(m_proj.applyX(rc2.w), m_proj.applyY(rc2.h)));
     else
       dest.setSize(m_proj.apply(rc2).size());
+#else
+    dest.w = m_proj.applyX(rc2.w);
+    dest.h = m_proj.applyY(rc2.h);
+#endif
   }
   else {
     rc2 = rc; // Old engine, same rectangle with zoom
@@ -812,7 +836,19 @@ void Editor::drawOneSpriteUnclippedRect(ui::Graphics* g,
       else
         p.blendMode(os::BlendMode::Src);
 
+#if LAF_ANDROID
       EditorRender::drawZoomedSprite(g, rendered.get(), rc2, dest, m_proj, sampling, p);
+#else
+      gfx::Rect destClip = dest;
+      if (m_proj.scaleX() < 1.0)
+        --destClip.w;
+      if (m_proj.scaleY() < 1.0)
+        --destClip.h;
+
+      IntersectClip clip(g, destClip);
+      if (clip)
+        g->drawSurface(rendered.get(), gfx::Rect(0, 0, rc2.w, rc2.h), dest, sampling, &p);
+#endif
     }
     else {
       g->drawSurface(rendered.get(),
@@ -1667,9 +1703,14 @@ gfx::PointF Editor::screenToEditorF(const gfx::Point& pt) const
   View* view = View::getView(this);
   Rect vp = view->viewportBounds();
   Point scroll = view->viewScroll();
+#if LAF_ANDROID
   const double sampleOffset = m_proj.zoom().pixelSampleOffset();
   return gfx::PointF(m_proj.removeX(pt.x - vp.x + scroll.x - m_padding.x + sampleOffset),
                      m_proj.removeY(pt.y - vp.y + scroll.y - m_padding.y + sampleOffset));
+#else
+  return gfx::PointF(m_proj.removeX<double>(pt.x - vp.x + scroll.x - m_padding.x),
+                     m_proj.removeY<double>(pt.y - vp.y + scroll.y - m_padding.y));
+#endif
 }
 
 Point Editor::editorToScreen(const gfx::Point& pt) const

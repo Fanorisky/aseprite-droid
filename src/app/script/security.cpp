@@ -157,6 +157,7 @@ int unsupported(lua_State* L)
   return luaL_error(L, "unsupported function '%s'", lua_tostring(L, -1));
 }
 
+#if LAF_ANDROID
 int secure_io_open(lua_State* L)
 {
   std::string absFilename = base::get_absolute_path(luaL_checkstring(L, 1));
@@ -179,6 +180,22 @@ int secure_io_open(lua_State* L)
 #endif
   return results;
 }
+#else
+int secure_io_open(lua_State* L)
+{
+  std::string absFilename = base::get_absolute_path(luaL_checkstring(L, 1));
+
+  FileAccessMode mode = FileAccessMode::Read; // Read is the default access
+  if (lua_tostring(L, 2) && std::strchr(lua_tostring(L, 2), 'w') != nullptr) {
+    mode = FileAccessMode::Write;
+  }
+
+  if (!ask_access(L, absFilename.c_str(), mode, ResourceType::File)) {
+    return luaL_error(L, "the script doesn't have access to file '%s'", absFilename.c_str());
+  }
+  return replaced_functions[io_open].origfunc(L);
+}
+#endif
 
 int secure_io_popen(lua_State* L)
 {
@@ -214,6 +231,7 @@ int secure_io_input(lua_State* L)
   return replaced_functions[io_input].origfunc(L);
 }
 
+#if LAF_ANDROID
 int secure_io_output(lua_State* L)
 {
   std::string absFilename;
@@ -231,6 +249,19 @@ int secure_io_output(lua_State* L)
 #endif
   return results;
 }
+#else
+int secure_io_output(lua_State* L)
+{
+  if (auto fn = lua_tostring(L, 1)) {
+    std::string absFilename = base::get_absolute_path(fn);
+
+    if (!ask_access(L, absFilename.c_str(), FileAccessMode::Write, ResourceType::File)) {
+      return luaL_error(L, "the script doesn't have access to file '%s'", absFilename.c_str());
+    }
+  }
+  return replaced_functions[io_output].origfunc(L);
+}
+#endif
 
 int secure_os_execute(lua_State* L)
 {

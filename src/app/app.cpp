@@ -91,7 +91,9 @@
   #include "app/util/decode_webp.h"
 #endif
 
+#if LAF_ANDROID
 #include <chrono>
+#endif
 #include <cstdio>
 #include <iostream>
 #include <memory>

@@ -38,6 +38,7 @@
 #include "app/util/slice_utils.h"
 #include "clip/clip.h"
 #if LAF_ANDROID
+  #include "os/android/android_app.h"
   #include "os/mobile.h"
 #endif
 #include "doc/algorithm/shrink_bounds.h"
@@ -248,6 +249,9 @@ void Clipboard::setData(const ImageRef& image,
   const bool isTilemap = (image && image->isTilemap());
 
   m_data->clear();
+#if LAF_ANDROID
+  m_nativeImageMatchesData = false;
+#endif
   m_data->palette.reset(palette);
   m_data->tileset.reset(tileset);
   m_data->mask.reset(mask);
@@ -265,15 +269,21 @@ void Clipboard::setData(const ImageRef& image,
     // Copy tilemap to the native clipboard
     if (isTilemap) {
       ASSERT(tileset);
-      setNativeBitmap(image.get(), mask, palette, tileset, -1);
+#if LAF_ANDROID
+      m_nativeImageMatchesData =
+#endif
+        setNativeBitmap(image.get(), mask, palette, tileset, -1);
     }
     // Copy non-tilemap images to the native clipboard
     else {
-      setNativeBitmap(image.get(),
-                      mask,
-                      palette,
-                      nullptr,
-                      image_source_is_transparent ? image->maskColor() : -1);
+#if LAF_ANDROID
+      m_nativeImageMatchesData =
+#endif
+        setNativeBitmap(image.get(),
+                        mask,
+                        palette,
+                        nullptr,
+                        image_source_is_transparent ? image->maskColor() : -1);
     }
   }
 }
@@ -322,6 +332,13 @@ bool Clipboard::copyFromDocument(const Site& site, bool merged)
 
 ClipboardFormat Clipboard::format() const
 {
+#if LAF_ANDROID
+  // Keep the original tilemap, mask, and palette while the exported
+  // system image still belongs to this clipboard.
+  if (use_native_clipboard() && hasMatchingNativeImage())
+    return m_data->format();
+#endif
+
   // Check if the native clipboard has an image
   if (use_native_clipboard() && hasNativeBitmap()) {
     return ClipboardFormat::Image;
@@ -855,7 +872,11 @@ void Clipboard::paste(Context* ctx, const bool interactive, const gfx::Point* po
 ImageRef Clipboard::getImage(Palette* palette)
 {
   // Get the image from the native clipboard.
-  if (use_native_clipboard()) {
+  if (use_native_clipboard()
+#if LAF_ANDROID
+      && !hasMatchingNativeImage()
+#endif
+      ) {
     NativeData data;
     getNativeBitmap(data);
     if (data.image) {
@@ -875,7 +896,11 @@ ImageRef Clipboard::getImage(Palette* palette)
 
 bool Clipboard::getImageSize(gfx::Size& size)
 {
-  if (use_native_clipboard() && getNativeBitmapSize(&size))
+  if (use_native_clipboard()
+#if LAF_ANDROID
+      && !hasMatchingNativeImage()
+#endif
+      && getNativeBitmapSize(&size))
     return true;
 
   if (m_data->image) {

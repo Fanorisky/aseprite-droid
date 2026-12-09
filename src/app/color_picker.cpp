@@ -26,7 +26,9 @@
 #include "doc/tileset.h"
 #include "gfx/point.h"
 #include "render/get_sprite_pixel.h"
+#if LAF_ANDROID
 #include "render/projection.h"
+#endif
 
 #include <algorithm>
 
@@ -133,15 +135,21 @@ void ColorPicker::pickColor(const Site& site,
         }
       }
       else if (site.tilemapMode() == TilemapMode::Pixels) {
+#if LAF_ANDROID
         const auto samplingProjection =
           proj.zoom().isSimpleZoomLevel() ? proj : render::Projection();
+#endif
         m_color = app::Color::fromImage(
           sprite->pixelFormat(),
           render::get_sprite_pixel(sprite,
                                    pos.x,
                                    pos.y,
                                    site.frame(),
+#if LAF_ANDROID
                                    samplingProjection,
+#else
+                                   proj,
+#endif
                                    pref.experimental.newBlend(),
                                    pref.experimental.composeGroups()));
       }

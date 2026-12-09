@@ -22,7 +22,9 @@
 #include "app/snap_to_grid.h"
 #include "app/util/autocrop.h"
 #include "base/convert_to.h"
+#if LAF_ANDROID
 #include "base/exception.h"
+#endif
 #include "base/fs.h"
 #include "base/fstream_path.h"
 #include "base/replace_string.h"

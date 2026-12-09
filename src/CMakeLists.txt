@@ -244,9 +244,12 @@ if(ENABLE_ASEPRITE_EXE)
       ${LAF_BACKEND_LINK_FLAGS})
   endif()
 
-  install(TARGETS aseprite
-    ${INSTALL_OPT} DESTINATION bin
-    LIBRARY DESTINATION lib)
+  if(ANDROID)
+    install(TARGETS aseprite LIBRARY DESTINATION lib)
+  else()
+    install(TARGETS aseprite
+      ${INSTALL_OPT} DESTINATION bin)
+  endif()
 
   install(DIRECTORY ../data
     DESTINATION share/aseprite)

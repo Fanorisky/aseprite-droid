@@ -119,10 +119,12 @@ void DataRecovery::launchSearch()
   });
 }
 
+#if LAF_ANDROID
 bool DataRecovery::backupNowAndWait(std::chrono::milliseconds timeout)
 {
   return !m_backup || m_backup->backupNowAndWait(timeout);
 }
+#endif
 
 bool DataRecovery::hasRecoverySessions() const
 {

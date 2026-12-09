@@ -31,14 +31,18 @@ class Tileset;
 } // namespace doc
 
 namespace os {
+#if LAF_ANDROID
 class Paint;
 struct Sampling;
+#endif
 class Surface;
-} // namespace os
+}
 
+#if LAF_ANDROID
 namespace ui {
 class Graphics;
 }
+#endif
 
 namespace app {
 class Doc;
@@ -104,6 +108,7 @@ public:
                    const int opacity,
                    const doc::BlendMode blendMode);
 
+#if LAF_ANDROID
   static void drawZoomedSprite(ui::Graphics* g,
                                os::Surface* surface,
                                const gfx::Rect& spriteRect,
@@ -111,6 +116,8 @@ public:
                                const render::Projection& projection,
                                const os::Sampling& sampling,
                                const os::Paint& paint);
+
+#endif
 
   static doc::ImageBufferPtr getRenderImageBuffer();
 

@@ -15,8 +15,10 @@
 #include "app/pref/preferences.h"
 #include "app/render/shader_renderer.h"
 #include "app/render/simple_renderer.h"
+#if LAF_ANDROID
 #include "os/surface.h"
 #include "ui/graphics.h"
+#endif
 
 namespace app {
 
@@ -202,6 +204,7 @@ void EditorRender::renderImage(doc::Image* dst_image,
 {
   m_renderer->renderImage(dst_image, src_image, pal, x, y, opacity, blendMode);
 }
+#if LAF_ANDROID
 // static
 void EditorRender::drawZoomedSprite(ui::Graphics* g,
                                    os::Surface* surface,
@@ -249,6 +252,9 @@ void EditorRender::drawZoomedSprite(ui::Graphics* g,
   g->restore();
 }
 
+#endif
+
+// static
 doc::ImageBufferPtr EditorRender::getRenderImageBuffer()
 {
   if (!g_renderBuffer)

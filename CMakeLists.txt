@@ -22,7 +22,9 @@ set(CMAKE_USER_MAKE_RULES_OVERRIDE_CXX ${CMAKE_CURRENT_SOURCE_DIR}/laf/cmake/cxx
 # Aseprite project
 project(aseprite C CXX)
 
+set(ASEPRITE_ANDROID_FIND_OPTIONS)
 if(ANDROID)
+  set(ASEPRITE_ANDROID_FIND_OPTIONS NO_CMAKE_FIND_ROOT_PATH)
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
   set(ASEPRITE_ANDROID_JOBS 2 CACHE STRING "Maximum concurrent Android compiler jobs")
   set_property(GLOBAL PROPERTY JOB_POOLS
@@ -396,7 +398,7 @@ if(ENABLE_WEBP)
   if(LAF_BACKEND STREQUAL "skia")
     find_library(WEBP_LIBRARIES webp
       NAMES libwebp # required for Windows
-      PATHS "${SKIA_LIBRARY_DIR}" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+      PATHS "${SKIA_LIBRARY_DIR}" NO_DEFAULT_PATH ${ASEPRITE_ANDROID_FIND_OPTIONS})
     set(WEBP_INCLUDE_DIR "${SKIA_DIR}/third_party/externals/libwebp/src")
     if(WEBP_LIBRARIES)
       set(WEBP_FOUND ON)

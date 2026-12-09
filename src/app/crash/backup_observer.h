@@ -14,9 +14,13 @@
 #include "app/docs_observer.h"
 
 #include <atomic>
+#if LAF_ANDROID
 #include <chrono>
+#endif
 #include <condition_variable>
+#if LAF_ANDROID
 #include <cstdint>
+#endif
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -37,8 +41,10 @@ public:
 
   void stop();
 
+#if LAF_ANDROID
   // Waits at most timeout for a backup pass requested by the UI thread.
   bool backupNowAndWait(std::chrono::milliseconds timeout);
+#endif
 
   void onAddDocument(Doc* document) override;
   void onRemoveDocument(Doc* document) override;
@@ -60,11 +66,13 @@ private:
   // thread that saves backups (i.e. when we are closing the application).
   std::condition_variable m_wakeup;
 
+#if LAF_ANDROID
   std::atomic<std::uint64_t> m_requestedBackup{ 0 };
   std::atomic<std::uint64_t> m_completedBackup{ 0 };
   std::mutex m_completionMutex;
   std::condition_variable m_backupFinished;
   bool m_lastBackupSucceeded = false;
+#endif
 
   std::thread m_thread;
 };

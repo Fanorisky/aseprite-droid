@@ -15,7 +15,9 @@
 #include "obs/signal.h"
 
 #include <atomic>
+#if LAF_ANDROID
 #include <chrono>
+#endif
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -35,7 +37,9 @@ public:
   // Launches the thread to search for sessions.
   void launchSearch();
 
+#if LAF_ANDROID
   bool backupNowAndWait(std::chrono::milliseconds timeout);
+#endif
 
   bool isSearching() const { return m_searching; }
 

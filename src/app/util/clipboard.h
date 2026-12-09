@@ -122,12 +122,18 @@ private:
   void clearNativeContent();
   void registerNativeFormats();
   bool hasNativeBitmap() const;
+#if LAF_ANDROID
+  bool hasMatchingNativeImage() const;
+#endif
   bool getNativeBitmapSize(gfx::Size* size);
 
   bool setNativePalette(const doc::Palette* palette, const doc::PalettePicks& picks);
 
   struct Data;
   std::unique_ptr<Data> m_data;
+#if LAF_ANDROID
+  bool m_nativeImageMatchesData = false;
+#endif
 };
 
 } // namespace app
