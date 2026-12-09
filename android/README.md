@@ -25,6 +25,27 @@ The Android backend maps one-finger drawing, long-press right-click, two-finger 
 
 The native editor requests a bounded background backup on pause. Surface recreation and recovery code exist, but there is no verified guarantee against every Android process-death case. Hardware pen pressure, palm handling, IME vendor differences, multiwindow transitions and recovery need device validation.
 
+## Desktop isolation
+
+Android behavior is compiled behind `LAF_ANDROID` in shared C++ sources and
+`ANDROID` in CMake. Desktop rendering, zoom math, clipboard, text input, menu
+handling, and recovery retain their upstream implementations. Android IME event
+members and touch bar fields are excluded from desktop class layouts.
+
+To check the desktop-visible C++ changes against the upstream baseline, install
+`unifdef` and run from the repository root:
+
+```bash
+python3 android/tests/check_desktop_isolation.py --baseline upstream/main
+```
+
+The check compares existing modified C++ files in Aseprite and LAF for Windows,
+macOS, and Linux, ignoring comments and whitespace. The LAF baseline commit must
+be present locally (it is the gitlink recorded by the upstream Aseprite commit).
+This source check supplements compilation and tests; it does not run desktop GUI
+or Android device tests. Android-only CMake sources and library search flags are
+also conditional on `ANDROID`.
+
 ## Build requirements
 
 The pinned build configuration is:
