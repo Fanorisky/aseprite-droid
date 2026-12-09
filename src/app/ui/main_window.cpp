@@ -38,7 +38,9 @@
 #include "app/ui/status_bar.h"
 #include "app/ui/timeline/timeline.h"
 #include "app/ui/toolbar.h"
+#if LAF_ANDROID
 #include "app/ui/touch_bar.h"
+#endif
 #include "app/ui/workspace.h"
 #include "app/ui/workspace_tabs.h"
 #include "app/ui_context.h"
@@ -221,7 +223,9 @@ MainWindow::~MainWindow()
   m_customizableDock = nullptr;
 
   m_layoutSelector.reset();
+#if LAF_ANDROID
   m_touchBar.reset();
+#endif
   m_scalePanic.reset();
 
 #ifdef ENABLE_SCRIPTING

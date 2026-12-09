@@ -42,7 +42,9 @@ class PreviewEditorWindow;
 class StatusBar;
 class Timeline;
 class ToolBar;
+#if LAF_ANDROID
 class TouchBar;
+#endif
 class Workspace;
 class WorkspaceTabs;
 
@@ -147,7 +149,9 @@ private:
   std::unique_ptr<MainMenuBar> m_menuBar;
   std::unique_ptr<Notifications> m_notifications;
   std::unique_ptr<LayoutSelector> m_layoutSelector;
+#if LAF_ANDROID
   std::unique_ptr<TouchBar> m_touchBar;
+#endif
   std::unique_ptr<StatusBar> m_statusBar;
   std::unique_ptr<ColorBar> m_colorBar;
   std::unique_ptr<ContextBar> m_contextBar;

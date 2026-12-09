@@ -704,7 +704,6 @@ target_sources(app-lib PRIVATE
   ui/timeline/doc_providers.cpp
   ui/timeline/timeline.cpp
   ui/toolbar.cpp
-  ui/touch_bar.cpp
   ui/user_data_view.cpp
   ui/window_with_hand.cpp
   ui/workspace.cpp
@@ -851,4 +850,8 @@ endif()
 # native file dialog.
 if(LAF_WITH_DLGS_PROC)
   add_dependencies(app-lib laf-dlgs-proc)
+endif()
+
+if(ANDROID)
+  target_sources(app-lib PRIVATE ui/touch_bar.cpp)
 endif()

@@ -838,6 +838,7 @@ void MenuBox::onSizeHint(SizeHintEvent& ev)
 bool MenuItem::onProcessMessage(Message* msg)
 {
   switch (msg->type()) {
+#if LAF_ANDROID
     case kMouseMoveMessage: {
       const auto* mouseMsg = static_cast<MouseMessage*>(msg);
       if (inBar() && mouseMsg->pointerType() == PointerType::Touch &&
@@ -850,6 +851,7 @@ bool MenuItem::onProcessMessage(Message* msg)
       break;
     }
 
+#endif
     case kMouseEnterMessage:
       // TODO theme specific!!
       invalidate();

@@ -21,6 +21,7 @@
 #include "ui/graphics.h"
 #include "ui/message.h"
 #include "ui/paint_event.h"
+#include "ui/resize_event.h"
 #include "ui/scale.h"
 #include "ui/size_hint_event.h"
 
@@ -36,8 +37,6 @@ using namespace app::skin;
 using namespace ui;
 
 namespace {
-
-constexpr int kColumns = 2;
 
 os::KeyModifiers virtual_modifiers()
 {
@@ -159,26 +158,30 @@ int TouchBar::itemHeight() const
   return std::max(int(font()->lineHeight()) * 2 + 6 * guiscale(), 24 * guiscale());
 }
 
+TouchBarLayout TouchBar::itemLayout() const
+{
+  return TouchBarLayout(int(m_items.size()), itemHeight(), 2 * guiscale());
+}
+
+void TouchBar::setScrollY(int scrollY)
+{
+  scrollY = itemLayout().clampScrollY(scrollY, clientBounds().h);
+  if (m_scrollY != scrollY) {
+    m_scrollY = scrollY;
+    m_hot = -1;
+    invalidate();
+  }
+}
+
 gfx::Rect TouchBar::itemBounds(int i) const
 {
-  const gfx::Rect rc = clientBounds();
-  const int h = itemHeight();
-  const int gap = 2 * guiscale();
-  const int w = std::max(1, (rc.w - (kColumns + 1) * gap) / kColumns);
-  return gfx::Rect(rc.x + gap + (i % kColumns) * (w + gap),
-                   rc.y + gap + (i / kColumns) * (h + gap),
-                   w,
-                   h);
+  return itemLayout().itemBounds(i, clientBounds(), m_scrollY);
 }
 
 int TouchBar::hitTest(const gfx::Point& screenPos) const
 {
   const gfx::Point pos = screenPos - bounds().origin();
-  for (int i = 0; i < int(m_items.size()); ++i) {
-    if (itemBounds(i).contains(pos))
-      return i;
-  }
-  return -1;
+  return itemLayout().hitTest(pos, clientBounds(), m_scrollY);
 }
 
 bool TouchBar::onProcessMessage(Message* msg)
@@ -187,7 +190,10 @@ bool TouchBar::onProcessMessage(Message* msg)
     case kMouseDownMessage: {
       auto* mouseMsg = static_cast<MouseMessage*>(msg);
       m_pressed = hitTest(mouseMsg->position());
-      if (m_pressed >= 0) {
+      m_dragging = false;
+      m_downY = mouseMsg->position().y;
+      m_downScrollY = m_scrollY;
+      if (m_pressed >= 0 || itemLayout().maxScrollY(clientBounds().h) > 0) {
         captureMouse();
         invalidate();
       }
@@ -196,6 +202,19 @@ bool TouchBar::onProcessMessage(Message* msg)
 
     case kMouseMoveMessage: {
       auto* mouseMsg = static_cast<MouseMessage*>(msg);
+      if (hasCapture() && itemLayout().maxScrollY(clientBounds().h) > 0) {
+        const int delta = mouseMsg->position().y - m_downY;
+        if (!m_dragging && std::abs(delta) > 4 * guiscale()) {
+          m_dragging = true;
+          m_pressed = -1;
+          m_hot = -1;
+          invalidate();
+        }
+        if (m_dragging) {
+          setScrollY(m_downScrollY - delta);
+          return true;
+        }
+      }
       const int hot = hitTest(mouseMsg->position());
       if (hot != m_hot) {
         m_hot = hot;
@@ -208,6 +227,7 @@ bool TouchBar::onProcessMessage(Message* msg)
       auto* mouseMsg = static_cast<MouseMessage*>(msg);
       const int pressed = m_pressed;
       m_pressed = -1;
+      m_dragging = false;
       if (hasCapture())
         releaseMouse();
       invalidate();
@@ -221,6 +241,14 @@ bool TouchBar::onProcessMessage(Message* msg)
       return true;
     }
 
+    case kMouseWheelMessage: {
+      auto* mouseMsg = static_cast<MouseMessage*>(msg);
+      m_pressed = -1;
+      setScrollY(m_scrollY + mouseMsg->wheelDelta().y *
+                              (mouseMsg->preciseWheel() ? 1 : itemHeight()));
+      return true;
+    }
+
     case kMouseLeaveMessage:
       if (m_hot >= 0) {
         m_hot = -1;
@@ -231,6 +259,20 @@ bool TouchBar::onProcessMessage(Message* msg)
   return Widget::onProcessMessage(msg);
 }
 
+void TouchBar::onResize(ResizeEvent& ev)
+{
+  Widget::onResize(ev);
+  // Orientation changes and the IME can resize the viewport while it
+  // is scrolled or being dragged. Clamp to the new range and cancel
+  // any pending click whose geometry just changed.
+  setScrollY(m_scrollY);
+  m_pressed = m_hot = -1;
+  m_dragging = false;
+  if (hasCapture())
+    releaseMouse();
+  invalidate();
+}
+
 void TouchBar::onSizeHint(SizeHintEvent& ev)
 {
   int w = 0;
@@ -239,10 +281,7 @@ void TouchBar::onSizeHint(SizeHintEvent& ev)
   w += 12 * guiscale();
   w = std::max(w, itemHeight());
 
-  const int gap = 2 * guiscale();
-  const int rows = (int(m_items.size()) + kColumns - 1) / kColumns;
-  const int h = gap + rows * (itemHeight() + gap);
-  ev.setSizeHint(gfx::Size(kColumns * w + (kColumns + 1) * gap, h));
+  ev.setSizeHint(itemLayout().sizeHint(w));
 }
 
 void TouchBar::onPaint(PaintEvent& ev)
@@ -251,6 +290,7 @@ void TouchBar::onPaint(PaintEvent& ev)
   Graphics* g = ev.graphics();
 
   g->fillRect(theme->colors.workspace(), clientBounds());
+  IntersectClip clip(g, clientBounds());
 
   for (int i = 0; i < int(m_items.size()); ++i) {
     const Item& item = m_items[i];
@@ -270,6 +310,16 @@ void TouchBar::onPaint(PaintEvent& ev)
     g->fillRect(face, rc);
     g->drawRect(theme->colors.separatorLabel(), rc);
     g->drawAlignedUIText(item.text, text, gfx::ColorNone, rc, CENTER | MIDDLE);
+  }
+
+  const gfx::Rect rc = clientBounds();
+  const int maxScroll = itemLayout().maxScrollY(rc.h);
+  if (maxScroll > 0 && rc.h > 0) {
+    const int contentHeight = maxScroll + rc.h;
+    const int thumbHeight = std::min(rc.h, std::max(6 * guiscale(), rc.h * rc.h / contentHeight));
+    const int thumbY = (rc.h - thumbHeight) * m_scrollY / maxScroll;
+    g->fillRect(theme->colors.separatorLabel(),
+                gfx::Rect(rc.x2() - guiscale(), rc.y + thumbY, guiscale(), thumbHeight));
   }
 }
 

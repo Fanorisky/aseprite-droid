@@ -8,6 +8,7 @@
 #define APP_UI_TOUCH_BAR_H_INCLUDED
 #pragma once
 
+#include "app/ui/touch_bar_layout.h"
 #include "os/keys.h"
 #include "ui/widget.h"
 
@@ -31,6 +32,7 @@ public:
 
 protected:
   bool onProcessMessage(ui::Message* msg) override;
+  void onResize(ui::ResizeEvent& ev) override;
   void onSizeHint(ui::SizeHintEvent& ev) override;
   void onPaint(ui::PaintEvent& ev) override;
 
@@ -43,6 +45,8 @@ private:
   };
 
   int itemHeight() const;
+  TouchBarLayout itemLayout() const;
+  void setScrollY(int scrollY);
   int hitTest(const gfx::Point& screenPos) const;
   gfx::Rect itemBounds(int i) const;
   void toggleModifier(os::KeyModifiers modifier, os::KeyScancode scancode);
@@ -50,6 +54,10 @@ private:
   std::vector<Item> m_items;
   int m_pressed = -1;
   int m_hot = -1;
+  int m_scrollY = 0;
+  int m_downY = 0;
+  int m_downScrollY = 0;
+  bool m_dragging = false;
   bool m_keyboardVisible = false;
 };
 
